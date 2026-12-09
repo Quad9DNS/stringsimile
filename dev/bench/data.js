@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796807615332,
+  "lastUpdate": 1796807862026,
   "repoUrl": "https://github.com/Quad9DNS/stringsimile",
   "entries": {
     "Benchmark": [
@@ -115769,6 +115769,96 @@ window.BENCHMARK_DATA = {
             "name": "stringsimile_service/processor",
             "value": 2722,
             "range": "± 1130",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c24d9d2020336c9fc9357660eccca027b4a5e910",
+          "message": "Bump sysinfo (#107)\n\nBumps the rust-minor-patch group with 1 update in the / directory: [sysinfo](https://github.com/GuillaumeGomez/sysinfo).\n\n\nUpdates `sysinfo` from 0.40.4 to 0.40.5\n- [Changelog](https://github.com/GuillaumeGomez/sysinfo/blob/main/CHANGELOG.md)\n- [Commits](https://github.com/GuillaumeGomez/sysinfo/compare/v0.40.4...v0.40.5)\n\n---\nupdated-dependencies:\n- dependency-name: sysinfo\n  dependency-version: 0.40.5\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n  dependency-group: rust-minor-patch\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-09T09:58:56+01:00",
+          "tree_id": "6cbe00123e8a5ba3db1dd9abec0f5be976a86e9f",
+          "url": "https://github.com/Quad9DNS/stringsimile/commit/c24d9d2020336c9fc9357660eccca027b4a5e910"
+        },
+        "date": 1796807860121,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "all_rules_exclude_regex/all_rules_exclude_regex",
+            "value": 265024,
+            "range": "± 1245",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_exclude_regex/report_all/all_rules_exclude_regex",
+            "value": 345070,
+            "range": "± 4158",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_all_preprocessors/all_rules_all_preprocessors",
+            "value": 2363051,
+            "range": "± 17366",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_all_preprocessors/report_all/all_rules_all_preprocessors",
+            "value": 5720389,
+            "range": "± 20958",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_split_target_all/all_rules_split_target_all",
+            "value": 2725616,
+            "range": "± 43737",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_split_target_all/report_all/all_rules_split_target_all",
+            "value": 6415396,
+            "range": "± 96991",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_split_target_skip_tld/all_rules_split_target_skip_tld",
+            "value": 2232098,
+            "range": "± 46634",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_split_target_skip_tld/report_all/all_rules_split_target_skip_tld",
+            "value": 5105179,
+            "range": "± 91690",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_no_split_target/all_rules_no_split_target",
+            "value": 2256032,
+            "range": "± 19970",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_no_split_target/report_all/all_rules_no_split_target",
+            "value": 5130844,
+            "range": "± 199804",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "stringsimile_service/processor",
+            "value": 2667,
+            "range": "± 1220",
             "unit": "ns/iter"
           }
         ]
