@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796808038172,
+  "lastUpdate": 1796808344587,
   "repoUrl": "https://github.com/Quad9DNS/stringsimile",
   "entries": {
     "Benchmark": [
@@ -116219,6 +116219,96 @@ window.BENCHMARK_DATA = {
             "name": "stringsimile_service/processor",
             "value": 2607,
             "range": "± 798",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e62c3a7c9199ef98fd080fd648215203e612e969",
+          "message": "Bump rdkafka from 0.39.0 to 0.40.0 (#104)\n\n* RUSTSEC-2026-065{0,9}: update serde_json to 1.0.157\n\n* Bump rdkafka from 0.39.0 to 0.40.0\n\nBumps [rdkafka](https://github.com/fede1024/rust-rdkafka) from 0.39.0 to 0.40.0.\n- [Release notes](https://github.com/fede1024/rust-rdkafka/releases)\n- [Changelog](https://github.com/fede1024/rust-rdkafka/blob/master/changelog.md)\n- [Commits](https://github.com/fede1024/rust-rdkafka/compare/v0.39.0...v0.40.0)\n\n---\nupdated-dependencies:\n- dependency-name: rdkafka\n  dependency-version: 0.40.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\n\n---------\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: Ensar Sarajčić <esarajcic@quad9.net>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-09T09:54:31+01:00",
+          "tree_id": "0533a868bd47bb91b50de66a68def1021293fc67",
+          "url": "https://github.com/Quad9DNS/stringsimile/commit/e62c3a7c9199ef98fd080fd648215203e612e969"
+        },
+        "date": 1796808342755,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "all_rules_exclude_regex/all_rules_exclude_regex",
+            "value": 202231,
+            "range": "± 6622",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_exclude_regex/report_all/all_rules_exclude_regex",
+            "value": 283279,
+            "range": "± 3184",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_all_preprocessors/all_rules_all_preprocessors",
+            "value": 1842427,
+            "range": "± 35433",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_all_preprocessors/report_all/all_rules_all_preprocessors",
+            "value": 4606321,
+            "range": "± 162420",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_split_target_all/all_rules_split_target_all",
+            "value": 2081895,
+            "range": "± 19156",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_split_target_all/report_all/all_rules_split_target_all",
+            "value": 5212503,
+            "range": "± 130146",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_split_target_skip_tld/all_rules_split_target_skip_tld",
+            "value": 1705628,
+            "range": "± 70080",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_split_target_skip_tld/report_all/all_rules_split_target_skip_tld",
+            "value": 4119790,
+            "range": "± 62997",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_no_split_target/all_rules_no_split_target",
+            "value": 1693348,
+            "range": "± 37012",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_no_split_target/report_all/all_rules_no_split_target",
+            "value": 4114189,
+            "range": "± 34305",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "stringsimile_service/processor",
+            "value": 2080,
+            "range": "± 4430",
             "unit": "ns/iter"
           }
         ]
