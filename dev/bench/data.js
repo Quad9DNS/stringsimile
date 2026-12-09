@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795602058284,
+  "lastUpdate": 1796807247116,
   "repoUrl": "https://github.com/Quad9DNS/stringsimile",
   "entries": {
     "Benchmark": [
@@ -115589,6 +115589,96 @@ window.BENCHMARK_DATA = {
             "name": "stringsimile_service/processor",
             "value": 2795,
             "range": "± 1275",
+            "unit": "ns/iter"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "esarajcic@quad9.net",
+            "name": "Ensar Sarajčić",
+            "username": "esensar"
+          },
+          "committer": {
+            "email": "esarajcic@quad9.net",
+            "name": "Ensar Sarajčić",
+            "username": "esensar"
+          },
+          "distinct": true,
+          "id": "4b383a61e1c34cee6099d39d1d62d19f2840e259",
+          "message": "RUSTSEC-2026-065{0,9}: update serde_json to 1.0.157",
+          "timestamp": "2026-12-09T09:48:23+01:00",
+          "tree_id": "953dc4f085477c27672df8eb3fe32b7cc5e7080c",
+          "url": "https://github.com/Quad9DNS/stringsimile/commit/4b383a61e1c34cee6099d39d1d62d19f2840e259"
+        },
+        "date": 1796807245568,
+        "tool": "cargo",
+        "benches": [
+          {
+            "name": "all_rules_exclude_regex/all_rules_exclude_regex",
+            "value": 343670,
+            "range": "± 2695",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_exclude_regex/report_all/all_rules_exclude_regex",
+            "value": 449086,
+            "range": "± 6379",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_all_preprocessors/all_rules_all_preprocessors",
+            "value": 3082781,
+            "range": "± 15290",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_all_preprocessors/report_all/all_rules_all_preprocessors",
+            "value": 7361407,
+            "range": "± 55821",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_split_target_all/all_rules_split_target_all",
+            "value": 3563819,
+            "range": "± 51503",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_split_target_all/report_all/all_rules_split_target_all",
+            "value": 8213950,
+            "range": "± 96374",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_split_target_skip_tld/all_rules_split_target_skip_tld",
+            "value": 2933932,
+            "range": "± 83912",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_split_target_skip_tld/report_all/all_rules_split_target_skip_tld",
+            "value": 6520113,
+            "range": "± 93954",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_no_split_target/all_rules_no_split_target",
+            "value": 2913315,
+            "range": "± 11023",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "all_rules_no_split_target/report_all/all_rules_no_split_target",
+            "value": 6583268,
+            "range": "± 87660",
+            "unit": "ns/iter"
+          },
+          {
+            "name": "stringsimile_service/processor",
+            "value": 2774,
+            "range": "± 1503",
             "unit": "ns/iter"
           }
         ]
