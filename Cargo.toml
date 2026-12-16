@@ -48,5 +48,5 @@ tokio-stream = { version = "0.1.18" }
 tracing = { version = "0.1.41" }
 tracing-subscriber = { version = "0.3.19" }
 triple_accel = { version = "0.4.0" }
-walkdir = { version = "2.5.0" }
+walkdir = { version = "3.1.1" }
 xorf = { version = "0.13.0" }
