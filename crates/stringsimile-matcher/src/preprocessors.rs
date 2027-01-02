@@ -20,7 +20,34 @@ use crate::ruleset::{ExclusionSetMetrics, PreprocessorContext};
 
 /// Input data iterator
 pub type BoxedTargetWithMetadataIter<'a> =
-    Box<dyn Iterator<Item = (Cow<'a, str>, Cow<'a, Map<String, Value>>)> + 'a>;
+    Box<dyn Iterator<Item = (Cow<'a, str>, TargetMetadata<'a>)> + 'a>;
+
+/// Metadata added by preprocessors.
+///
+/// Most inputs don't match any rules, so this is converted to JSON only when it is reported.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct TargetMetadata<'a> {
+    /// Position and value of the part created by the split target preprocessor
+    pub split: Option<(usize, Cow<'a, str>)>,
+    /// Whether the value is punycode encoded, set by the punycode preprocessor
+    pub punycode: Option<bool>,
+}
+
+impl TargetMetadata<'_> {
+    /// Adds this metadata to match result metadata
+    pub fn insert_into(&self, metadata: &mut Map<String, Value>) {
+        if let Some((position, value)) = &self.split {
+            metadata.insert("split_string".to_string(), Value::String(value.to_string()));
+            metadata.insert(
+                "split_position".to_string(),
+                Value::Number((*position).into()),
+            );
+        }
+        if let Some(punycode) = self.punycode {
+            metadata.insert("punycode".to_string(), Value::Bool(punycode));
+        }
+    }
+}
 
 /// Preprocessor - prepares data before executing rules
 #[derive(Debug, Clone)]
@@ -87,23 +114,29 @@ impl Preprocessor {
             Preprocessor::SplitTarget(config) => {
                 let ignore_tld = config.ignore_tld;
                 Box::new(input.flat_map(move |(input_str, metadata)| {
-                    input_str
-                        .split('.')
-                        .filter(|s| !s.is_empty())
-                        .enumerate()
-                        .map(move |p| {
-                            let mut metadata = metadata.clone();
-                            metadata.to_mut().insert(
-                                "split_string".to_string(),
-                                Value::String(p.1.to_string().clone()),
-                            );
-                            metadata
-                                .to_mut()
-                                .insert("split_position".to_string(), Value::Number(p.0.into()));
-                            (Cow::from(p.1.to_string()), metadata)
-                        })
-                        .split_target(ignore_tld)
-                        .collect::<Vec<_>>()
+                    let parts: Vec<Cow<'a, str>> = match input_str {
+                        Cow::Borrowed(input) => input
+                            .split('.')
+                            .filter(|s| !s.is_empty())
+                            .map(Cow::Borrowed)
+                            .collect(),
+                        Cow::Owned(input) => input
+                            .split('.')
+                            .filter(|s| !s.is_empty())
+                            .map(|s| Cow::Owned(s.to_string()))
+                            .collect(),
+                    };
+                    parts.into_iter().enumerate().split_target(ignore_tld).map(
+                        move |(position, part)| {
+                            (
+                                part.clone(),
+                                TargetMetadata {
+                                    split: Some((position, part)),
+                                    ..metadata.clone()
+                                },
+                            )
+                        },
+                    )
                 }))
             }
             Preprocessor::ExclusionSet(exclusion_set_config) => {
@@ -392,24 +425,18 @@ impl PunycodeConfig {
                             .map(|encoded| "xn--".to_string() + encoded.as_ref())
                     } else {
                         if has_dot && i.0.contains("xn--") || !has_dot && i.0.starts_with("xn--") {
-                            original_metadata
-                                .to_mut()
-                                .insert("punycode".to_string(), Value::Bool(true));
+                            original_metadata.punycode = Some(true);
                         } else {
-                            original_metadata
-                                .to_mut()
-                                .insert("punycode".to_string(), Value::Bool(false));
+                            original_metadata.punycode = Some(false);
                         }
                         break 'encode;
                     };
-                    original_metadata
-                        .to_mut()
-                        .insert("punycode".to_string(), Value::Bool(false));
+                    original_metadata.punycode = Some(false);
                     if let Some(encoded) = encoded {
-                        let metadata = Cow::Owned(Map::from_iter([(
-                            "punycode".to_string(),
-                            Value::Bool(true),
-                        )]));
+                        let metadata = TargetMetadata {
+                            punycode: Some(true),
+                            ..Default::default()
+                        };
                         result.push((Cow::from(encoded), metadata));
                     }
                 }
@@ -428,14 +455,12 @@ impl PunycodeConfig {
                     } else {
                         break 'decode;
                     };
-                    original_metadata
-                        .to_mut()
-                        .insert("punycode".to_string(), Value::Bool(true));
+                    original_metadata.punycode = Some(true);
                     if let Some(decoded) = decoded {
-                        let metadata = Cow::Owned(Map::from_iter([(
-                            "punycode".to_string(),
-                            Value::Bool(false),
-                        )]));
+                        let metadata = TargetMetadata {
+                            punycode: Some(false),
+                            ..Default::default()
+                        };
                         result.push((Cow::from(decoded), metadata));
                     }
                 }
@@ -461,7 +486,7 @@ mod tests {
         let input = Box::new(
             vec![(
                 Cow::from("this.is.test.string.com."),
-                Cow::Owned(Map::default()),
+                TargetMetadata::default(),
             )]
             .into_iter(),
         );
@@ -482,7 +507,7 @@ mod tests {
         let input = Box::new(
             vec![(
                 Cow::from("this.is.test.string.com."),
-                Cow::Owned(Map::default()),
+                TargetMetadata::default(),
             )]
             .into_iter(),
         );
@@ -502,7 +527,7 @@ mod tests {
         let input = Box::new(
             vec!["this", "is", "test", "string", "com"]
                 .into_iter()
-                .map(|s| (Cow::from(s), Cow::Owned(Map::default()))),
+                .map(|s| (Cow::from(s), TargetMetadata::default())),
         );
         let exclusion_set = Preprocessor::ExclusionSet(ExclusionSetConfig {
             source: ExclusionSetSource::Static(vec!["is".to_string(), "com".to_string()]),
@@ -524,7 +549,7 @@ mod tests {
         let input = Box::new(
             vec!["this", "is", "test", "string", "com"]
                 .into_iter()
-                .map(|s| (Cow::from(s), Cow::Owned(Map::default()))),
+                .map(|s| (Cow::from(s), TargetMetadata::default())),
         );
         let exclusion_set = Preprocessor::ExclusionSet(ExclusionSetConfig {
             source: ExclusionSetSource::Static(vec!["^t.*".to_string()]),
@@ -548,7 +573,7 @@ mod tests {
         let input = Box::new(
             vec!["this", "is", "test", "string", "com"]
                 .into_iter()
-                .map(|s| (Cow::from(s), Cow::Owned(Map::default()))),
+                .map(|s| (Cow::from(s), TargetMetadata::default())),
         );
         let exclusion_set = Preprocessor::ExclusionSet(ExclusionSetConfig {
             source: ExclusionSetSource::File(file.path().to_path_buf()),
@@ -571,7 +596,7 @@ mod tests {
         let input = Box::new(
             vec!["this", "is", "test", "string", "com"]
                 .into_iter()
-                .map(|s| (Cow::from(s), Cow::Owned(Map::default()))),
+                .map(|s| (Cow::from(s), TargetMetadata::default())),
         );
         let exclusion_set = Preprocessor::ExclusionSet(ExclusionSetConfig {
             source: ExclusionSetSource::File(file.path().to_path_buf()),
@@ -591,7 +616,7 @@ mod tests {
     #[tokio::test]
     async fn punycode_encode() {
         let input =
-            Box::new(vec![(Cow::from("www.café.com"), Cow::Owned(Map::default()))].into_iter());
+            Box::new(vec![(Cow::from("www.café.com"), TargetMetadata::default())].into_iter());
         let punycode = Preprocessor::Punycode(PunycodeConfig {
             encode: true,
             decode: false,
@@ -602,14 +627,14 @@ mod tests {
 
         let first = result.next().unwrap();
         assert_eq!(first.0, "www.xn--caf-dma.com");
-        assert_eq!(*first.1.get("punycode").unwrap(), Value::Bool(true));
+        assert_eq!(first.1.punycode, Some(true));
         assert_eq!(result.next(), None);
     }
 
     #[tokio::test]
     async fn punycode_encode_keep_both() {
         let input =
-            Box::new(vec![(Cow::from("www.café.com"), Cow::Owned(Map::default()))].into_iter());
+            Box::new(vec![(Cow::from("www.café.com"), TargetMetadata::default())].into_iter());
         let punycode = Preprocessor::Punycode(PunycodeConfig {
             encode: true,
             decode: false,
@@ -620,17 +645,17 @@ mod tests {
 
         let first = result.next().unwrap();
         assert_eq!(first.0, "www.xn--caf-dma.com");
-        assert_eq!(*first.1.get("punycode").unwrap(), Value::Bool(true));
+        assert_eq!(first.1.punycode, Some(true));
         let second = result.next().unwrap();
         assert_eq!(second.0, "www.café.com");
-        assert_eq!(*second.1.get("punycode").unwrap(), Value::Bool(false));
+        assert_eq!(second.1.punycode, Some(false));
         assert_eq!(result.next(), None);
     }
 
     #[tokio::test]
     async fn punycode_decode() {
         let input = Box::new(
-            vec![(Cow::from("www.xn--caf-dma.com"), Cow::Owned(Map::default()))].into_iter(),
+            vec![(Cow::from("www.xn--caf-dma.com"), TargetMetadata::default())].into_iter(),
         );
         let punycode = Preprocessor::Punycode(PunycodeConfig {
             encode: false,
@@ -642,14 +667,14 @@ mod tests {
 
         let first = result.next().unwrap();
         assert_eq!(first.0, "www.café.com");
-        assert_eq!(*first.1.get("punycode").unwrap(), Value::Bool(false));
+        assert_eq!(first.1.punycode, Some(false));
         assert_eq!(result.next(), None);
     }
 
     #[tokio::test]
     async fn punycode_decode_keep_both() {
         let input = Box::new(
-            vec![(Cow::from("www.xn--caf-dma.com"), Cow::Owned(Map::default()))].into_iter(),
+            vec![(Cow::from("www.xn--caf-dma.com"), TargetMetadata::default())].into_iter(),
         );
         let punycode = Preprocessor::Punycode(PunycodeConfig {
             encode: false,
@@ -661,10 +686,10 @@ mod tests {
 
         let first = result.next().unwrap();
         assert_eq!(first.0, "www.café.com");
-        assert_eq!(*first.1.get("punycode").unwrap(), Value::Bool(false));
+        assert_eq!(first.1.punycode, Some(false));
         let second = result.next().unwrap();
         assert_eq!(second.0, "www.xn--caf-dma.com");
-        assert_eq!(*second.1.get("punycode").unwrap(), Value::Bool(true));
+        assert_eq!(second.1.punycode, Some(true));
         assert_eq!(result.next(), None);
     }
 
@@ -672,8 +697,8 @@ mod tests {
     async fn punycode_encode_decode_keep_both() {
         let input = Box::new(
             vec![
-                (Cow::from("www.café.com"), Cow::Owned(Map::default())),
-                (Cow::from("www.xn--caf-dma.com"), Cow::Owned(Map::default())),
+                (Cow::from("www.café.com"), TargetMetadata::default()),
+                (Cow::from("www.xn--caf-dma.com"), TargetMetadata::default()),
             ]
             .into_iter(),
         );
@@ -687,16 +712,16 @@ mod tests {
 
         let first = result.next().unwrap();
         assert_eq!(first.0, "www.xn--caf-dma.com");
-        assert_eq!(*first.1.get("punycode").unwrap(), Value::Bool(true));
+        assert_eq!(first.1.punycode, Some(true));
         let second = result.next().unwrap();
         assert_eq!(second.0, "www.café.com");
-        assert_eq!(*second.1.get("punycode").unwrap(), Value::Bool(false));
+        assert_eq!(second.1.punycode, Some(false));
         let third = result.next().unwrap();
         assert_eq!(third.0, "www.café.com");
-        assert_eq!(*third.1.get("punycode").unwrap(), Value::Bool(false));
+        assert_eq!(third.1.punycode, Some(false));
         let fourth = result.next().unwrap();
         assert_eq!(fourth.0, "www.xn--caf-dma.com");
-        assert_eq!(*fourth.1.get("punycode").unwrap(), Value::Bool(true));
+        assert_eq!(fourth.1.punycode, Some(true));
         assert_eq!(result.next(), None);
     }
 
@@ -704,8 +729,8 @@ mod tests {
     async fn punycode_encode_decode_with_split_target() {
         let input = Box::new(
             vec![
-                (Cow::from("www.café.com"), Cow::Owned(Map::default())),
-                (Cow::from("www.xn--caf-dma.com"), Cow::Owned(Map::default())),
+                (Cow::from("www.café.com"), TargetMetadata::default()),
+                (Cow::from("www.xn--caf-dma.com"), TargetMetadata::default()),
             ]
             .into_iter(),
         );
@@ -723,35 +748,35 @@ mod tests {
 
         let first = result.next().unwrap();
         assert_eq!(first.0, "www");
-        assert_eq!(*first.1.get("punycode").unwrap(), Value::Bool(false));
+        assert_eq!(first.1.punycode, Some(false));
         let second = result.next().unwrap();
         assert_eq!(second.0, "xn--caf-dma");
-        assert_eq!(*second.1.get("punycode").unwrap(), Value::Bool(true));
+        assert_eq!(second.1.punycode, Some(true));
         let third = result.next().unwrap();
         assert_eq!(third.0, "café");
-        assert_eq!(*third.1.get("punycode").unwrap(), Value::Bool(false));
+        assert_eq!(third.1.punycode, Some(false));
         let fourth = result.next().unwrap();
         assert_eq!(fourth.0, "com");
-        assert_eq!(*fourth.1.get("punycode").unwrap(), Value::Bool(false));
+        assert_eq!(fourth.1.punycode, Some(false));
         let fifth = result.next().unwrap();
         assert_eq!(fifth.0, "www");
-        assert_eq!(*fifth.1.get("punycode").unwrap(), Value::Bool(false));
+        assert_eq!(fifth.1.punycode, Some(false));
         let sixth = result.next().unwrap();
         assert_eq!(sixth.0, "café");
-        assert_eq!(*sixth.1.get("punycode").unwrap(), Value::Bool(false));
+        assert_eq!(sixth.1.punycode, Some(false));
         let seventh = result.next().unwrap();
         assert_eq!(seventh.0, "xn--caf-dma");
-        assert_eq!(*seventh.1.get("punycode").unwrap(), Value::Bool(true));
+        assert_eq!(seventh.1.punycode, Some(true));
         let eighth = result.next().unwrap();
         assert_eq!(eighth.0, "com");
-        assert_eq!(*eighth.1.get("punycode").unwrap(), Value::Bool(false));
+        assert_eq!(eighth.1.punycode, Some(false));
         assert_eq!(result.next(), None);
     }
 
     #[tokio::test]
     async fn punycode_encode_decode_no_keep_both_no_conversion() {
         let input =
-            Box::new(vec![(Cow::from("www.test.com"), Cow::Owned(Map::default()))].into_iter());
+            Box::new(vec![(Cow::from("www.test.com"), TargetMetadata::default())].into_iter());
         let punycode = Preprocessor::Punycode(PunycodeConfig {
             encode: true,
             decode: true,
@@ -762,6 +787,6 @@ mod tests {
 
         let first = result.next().unwrap();
         assert_eq!(first.0, "www.test.com");
-        assert_eq!(*first.1.get("punycode").unwrap(), Value::Bool(false));
+        assert_eq!(first.1.punycode, Some(false));
     }
 }

@@ -9,7 +9,9 @@ use tracing::{debug, trace_span, warn};
 
 use crate::{
     GenericMatchResult,
-    preprocessors::{BoxedTargetWithMetadataIter, ExclusionSetContext, Preprocessor},
+    preprocessors::{
+        BoxedTargetWithMetadataIter, ExclusionSetContext, Preprocessor, TargetMetadata,
+    },
     rule::{EstimationResult, GenericMatcherRule},
 };
 
@@ -225,7 +227,7 @@ impl RuleSet {
         let mut matches: Vec<GenericMatchResult> = Vec::default();
 
         let input: BoxedTargetWithMetadataIter<'_> =
-            Box::new([(Cow::Borrowed(name), Cow::Owned(Map::default()))].into_iter());
+            Box::new([(Cow::Borrowed(name), TargetMetadata::default())].into_iter());
 
         let input = self
             .preprocessors
@@ -293,7 +295,7 @@ impl RuleSet {
         &self,
         matches: &mut Vec<GenericMatchResult>,
         rule: &dyn GenericMatcherRule,
-        (part, extra_metadata): &(Cow<'_, str>, Cow<'_, Map<String, Value>>),
+        (part, extra_metadata): &(Cow<'_, str>, TargetMetadata<'_>),
         rule_metrics: &RuleMetrics,
         full_metadata_for_all: bool,
     ) -> bool {
@@ -301,9 +303,7 @@ impl RuleSet {
             Ok(mut result) => {
                 let matched = result.matched;
                 if result.matched || full_metadata_for_all {
-                    extra_metadata.iter().for_each(|(k, v)| {
-                        result.metadata.insert(k.to_string(), v.clone());
-                    });
+                    extra_metadata.insert_into(&mut result.metadata);
                     matches.push(result.into_full_metadata());
                 }
                 matched
