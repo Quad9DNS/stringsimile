@@ -4,9 +4,9 @@ use std::{
     borrow::Cow,
     fmt::Debug,
     fs::{self, File},
-    hash::DefaultHasher,
     io::{BufRead, BufReader},
     iter::Peekable,
+    ops::Range,
     path::PathBuf,
 };
 
@@ -14,7 +14,6 @@ use hashbrown::HashSet;
 use hyperscan::{BlockDatabase, Builder, Matching, Pattern, Patterns};
 use serde_json::{Map, Value};
 use tracing::error;
-use xorf::{Filter, HashProxy, Xor32};
 
 use crate::ruleset::{ExclusionSetMetrics, PreprocessorContext};
 
@@ -145,7 +144,7 @@ impl Preprocessor {
                     (false, ExclusionSetSource::File(path_buf)) => {
                         ExclusionSetContext::ExactFileSet {
                             path: path_buf.clone(),
-                            filter: None,
+                            lines: None,
                         }
                     }
                     (false, ExclusionSetSource::Static(items)) => {
@@ -175,15 +174,10 @@ impl Preprocessor {
                         ExclusionSetSource::File(_path_buf),
                         PreprocessorContext::ExclusionSet {
                             metrics: _metrics,
-                            context: ExclusionSetContext::ExactFileSet { path, filter },
+                            context: ExclusionSetContext::ExactFileSet { path, lines },
                         },
                     ) => {
-                        let set: Vec<String> = fs::read_to_string(path)
-                            .unwrap()
-                            .lines()
-                            .map(|l| l.to_string())
-                            .collect::<Vec<_>>();
-                        *filter = Some(HashProxy::from(&set));
+                        *lines = Some(LineSet::new(fs::read_to_string(path).unwrap()));
                     }
                     (
                         _,
@@ -247,6 +241,42 @@ impl Default for ExclusionSetSource {
     }
 }
 
+/// Set of lines of a file
+///
+/// Keeps the file contents in a single allocation, next to the sorted positions of its lines. This
+/// takes less memory than a set of separate strings.
+pub struct LineSet {
+    contents: String,
+    lines: Vec<Range<usize>>,
+}
+
+impl LineSet {
+    /// Creates a set of all lines in passed contents
+    pub fn new(contents: String) -> Self {
+        let mut start = 0;
+        let mut lines: Vec<_> = contents
+            .split_inclusive('\n')
+            .map(|full_line| {
+                let line = full_line.lines().next().unwrap_or_default();
+                let range = start..start + line.len();
+                start += full_line.len();
+                range
+            })
+            .collect();
+        lines.sort_unstable_by(|a, b| contents[a.clone()].cmp(&contents[b.clone()]));
+        lines.dedup_by(|a, b| contents[a.clone()] == contents[b.clone()]);
+        lines.shrink_to_fit();
+        Self { contents, lines }
+    }
+
+    /// Checks if any of the lines is equal to the passed value
+    pub fn contains(&self, value: &str) -> bool {
+        self.lines
+            .binary_search_by(|line| self.contents[line.clone()].cmp(value))
+            .is_ok()
+    }
+}
+
 /// Context for a specific exclusion set type
 pub enum ExclusionSetContext {
     /// Context for static exact match exclusion sets
@@ -255,8 +285,8 @@ pub enum ExclusionSetContext {
     ExactFileSet {
         /// The path to the file
         path: PathBuf,
-        /// Probabilistic filter for checking if there is a need to look into the file
-        filter: Option<HashProxy<String, DefaultHasher, Xor32>>,
+        /// Lines of the file, if loaded
+        lines: Option<LineSet>,
     },
     /// Context for regex exclusion sets (both file and static)
     RegexSet {
@@ -318,7 +348,7 @@ impl ExclusionSetConfig {
 
         match &self.source {
             ExclusionSetSource::File(_) => {
-                let ExclusionSetContext::ExactFileSet { path, filter } = context else {
+                let ExclusionSetContext::ExactFileSet { lines, .. } = context else {
                     metrics.unexpected_errors.increment(1);
                     error!(
                         message = "Exclusion set is missing values from the file! This likely indicates a bug in stringsimile!"
@@ -326,18 +356,11 @@ impl ExclusionSetConfig {
                     return input;
                 };
                 Box::new(input.filter(move |p| {
-                    if let Some(filter) = filter
-                        && filter.contains(&p.0.to_string())
-                    {
-                        let mut lines = BufReader::new(File::open(path).unwrap()).lines();
-                        let matched = lines.any(|l| l.unwrap() == *p.0);
-                        if matched {
-                            metrics.exclusions.increment(1);
-                        }
-                        !matched
-                    } else {
-                        true
+                    let matched = lines.as_ref().is_some_and(|lines| lines.contains(&p.0));
+                    if matched {
+                        metrics.exclusions.increment(1);
                     }
+                    !matched
                 }))
             }
             ExclusionSetSource::Static(_) => {
@@ -495,6 +518,44 @@ mod tests {
         assert_eq!(result.next().unwrap().0, "test");
         assert_eq!(result.next().unwrap().0, "string");
         assert_eq!(result.next(), None);
+    }
+
+    #[test]
+    fn line_set() {
+        let set = LineSet::new("is\r\ncom\n\nis\nčaj\nlast".to_string());
+
+        for line in ["is", "com", "", "čaj", "last"] {
+            assert!(set.contains(line), "{line:?} should be in the set");
+        }
+        for other in ["i", "iss", "is\r", "com\n", "las", "č", "zzz"] {
+            assert!(!set.contains(other), "{other:?} should not be in the set");
+        }
+        assert!(!LineSet::new(String::default()).contains(""));
+    }
+
+    #[tokio::test]
+    async fn exclusion_set_exact_file_is_not_read_while_matching() {
+        let file = NamedTempFile::new().unwrap();
+        // Repeated lines are allowed
+        fs::write(&file, "is\ncom\ncom").unwrap();
+        let exclusion_set = Preprocessor::ExclusionSet(ExclusionSetConfig {
+            source: ExclusionSetSource::File(file.path().to_path_buf()),
+            regex: false,
+        });
+        let mut context = exclusion_set.build_context("test", "test", 0);
+        exclusion_set.preload_context(&mut context).await;
+        file.close().unwrap();
+
+        let input = Box::new(
+            vec!["this", "is", "test", "com"]
+                .into_iter()
+                .map(|s| (Cow::from(s), Cow::Owned(Map::default()))),
+        );
+        let result: Vec<_> = exclusion_set
+            .process(input, &context)
+            .map(|(name, _)| name.into_owned())
+            .collect();
+        assert_eq!(result, ["this", "test"]);
     }
 
     #[tokio::test]
