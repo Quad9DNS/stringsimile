@@ -108,7 +108,7 @@ impl StringProcessor {
 
         Ok(parsed_rules
             .into_iter()
-            .map(|c| c.into_string_group(config.report_all))
+            .map(|c| c.into_string_group(!config.report_all))
             .collect::<Result<Vec<StringGroup>, _>>()
             .context(RuleParsingSnafu)?)
     }
@@ -121,8 +121,10 @@ impl StringProcessor {
             .iter()
             .map(|s| (s.name.clone(), StringGroupContext::new(s)))
             .collect();
-        for ((_, ctx), sg) in contexts.iter_mut().zip(built_rules.iter()) {
-            ctx.preload_context(&sg.rule_sets).await;
+        for sg in &built_rules {
+            if let Some(ctx) = contexts.get_mut(&sg.name) {
+                ctx.preload_context(&sg.rule_sets).await;
+            }
         }
         self.rules.store(Arc::new((built_rules, contexts)));
         Ok(())
