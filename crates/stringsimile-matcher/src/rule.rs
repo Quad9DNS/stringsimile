@@ -52,30 +52,21 @@ impl<T: Debug, E: Debug> MatcherResultExt<T, E> for MatcherResult<T, E> {
 
 impl<T: RuleMetadata, E: Debug> MatcherResultRuleMetadataExt<T, E> for MatcherResult<T, E> {
     fn new_match(metadata: T) -> Self {
-        Self::Ok(MatchResult::new_match(T::RULE_NAME.to_string(), metadata))
+        Self::Ok(MatchResult::new_match(T::RULE_NAME, metadata))
     }
 
     fn new_no_match(metadata: T) -> Self {
-        Self::Ok(MatchResult::new_no_match(
-            T::RULE_NAME.to_string(),
-            metadata,
-        ))
+        Self::Ok(MatchResult::new_no_match(T::RULE_NAME, metadata))
     }
 }
 
 impl<T: RuleMetadata, E: Debug> MatcherResultRuleMetadataExt<T, E> for MatcherResult<Option<T>, E> {
     fn new_match(metadata: T) -> Self {
-        Self::Ok(MatchResult::new_match(
-            T::RULE_NAME.to_string(),
-            Some(metadata),
-        ))
+        Self::Ok(MatchResult::new_match(T::RULE_NAME, Some(metadata)))
     }
 
     fn new_no_match(metadata: T) -> Self {
-        Self::Ok(MatchResult::new_no_match(
-            T::RULE_NAME.to_string(),
-            Some(metadata),
-        ))
+        Self::Ok(MatchResult::new_no_match(T::RULE_NAME, Some(metadata)))
     }
 }
 
@@ -83,7 +74,7 @@ impl<T: RuleMetadata, E: Debug> MatcherResultRuleOptionMetadataExt<T, E>
     for MatcherResult<Option<T>, E>
 {
     fn new_no_match_no_metadata() -> Self {
-        Self::Ok(MatchResult::new_no_match(T::RULE_NAME.to_string(), None))
+        Self::Ok(MatchResult::new_no_match(T::RULE_NAME, None))
     }
 }
 
@@ -208,11 +199,11 @@ impl EstimationResult {
 /// Trait for all metadata objects for MatcherRules
 pub trait RuleMetadata: Debug + Serialize {
     /// Name of the rule
-    const RULE_NAME: &str;
+    const RULE_NAME: &'static str;
 }
 
 impl<T: RuleMetadata> RuleMetadata for Option<T> {
-    const RULE_NAME: &str = T::RULE_NAME;
+    const RULE_NAME: &'static str = T::RULE_NAME;
 }
 
 /// Conversion trait for turning matcher into generic matchers, to make it easier to use them in
@@ -331,7 +322,7 @@ impl MatcherRule for ExampleRule {
 
 #[cfg(test)]
 impl RuleMetadata for () {
-    const RULE_NAME: &str = "example";
+    const RULE_NAME: &'static str = "example";
 }
 
 #[cfg(test)]

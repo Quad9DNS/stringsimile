@@ -21,7 +21,7 @@ pub mod ruleset;
 /// General match result
 pub struct MatchResult<T> {
     /// Rule type used to generate this result
-    pub rule_type: String,
+    pub rule_type: &'static str,
     /// Whether the matcher has successfully matched the target string
     pub matched: bool,
     /// Metadata related to the specific rule
@@ -39,7 +39,7 @@ pub type GenericMatcherResult = std::result::Result<GenericMatchResult, Error>;
 
 impl<T> MatchResult<T> {
     /// Creates a new successful match
-    pub fn new_match(rule_type: String, metadata: T) -> Self {
+    pub fn new_match(rule_type: &'static str, metadata: T) -> Self {
         Self {
             rule_type,
             matched: true,
@@ -48,7 +48,7 @@ impl<T> MatchResult<T> {
     }
 
     /// Creates a new failed match
-    pub fn new_no_match(rule_type: String, metadata: T) -> Self {
+    pub fn new_no_match(rule_type: &'static str, metadata: T) -> Self {
         Self {
             rule_type,
             matched: false,
@@ -80,7 +80,7 @@ impl GenericMatchResult {
         metadata.insert("match".to_string(), Value::Bool(self.matched));
         metadata.insert(
             "rule_type".to_string(),
-            Value::String(self.rule_type.clone()),
+            Value::String(self.rule_type.to_string()),
         );
         MatchResult {
             rule_type: self.rule_type,
