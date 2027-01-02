@@ -11,6 +11,7 @@ use crate::{
         EstimationResult, InputStringInfluence, MatcherResultRuleMetadataExt,
         MatcherResultRuleOptionMetadataExt, MatcherRule, RuleMetadata,
     },
+    rules::closest_window,
 };
 
 /// Rule
@@ -104,24 +105,16 @@ impl MatcherRule for LevenshteinSubstringRule {
         }
 
         if input_str.len() > target_str.len() {
-            let mut start = 0;
-            let mut substring = &input_str[start..start + target_str.len()];
-            let mut res = levenshtein_exp(substring.as_bytes(), target_str.as_bytes());
-            while res > self.maximum_distance && start + target_str.len() < input_str.len() {
-                let diff = (((res - self.maximum_distance) / 2) as usize)
-                    .min(input_str.len() - target_str.len() - start - 1);
-                if diff == 0 {
-                    break;
-                }
-
-                start += diff;
-                substring = &input_str[start..start + target_str.len()];
-                res = levenshtein_exp(substring.as_bytes(), target_str.as_bytes());
-            }
+            let (res, substring) = closest_window(
+                input_str.as_bytes(),
+                target_str.as_bytes(),
+                self.maximum_distance,
+                levenshtein_exp,
+            );
 
             let metadata = LevenshteinSubstringMetadata {
                 distance: res,
-                substring: Some(substring.to_string()),
+                substring: Some(String::from_utf8_lossy(substring).into_owned()),
             };
             if res <= self.maximum_distance {
                 MatcherResult::new_match(metadata)
@@ -227,6 +220,35 @@ mod tests {
         };
 
         let result = rule.match_rule("somecompletelyotherstring", "netflix");
+        assert!(!result.is_match());
+    }
+
+    #[test]
+    fn substring_match_at_every_position() {
+        let rule = LevenshteinSubstringRule {
+            maximum_distance: 1,
+        };
+
+        for target in ["netflix", "netflox"] {
+            for prefix in 0..12 {
+                for suffix in 0..12 {
+                    let input = format!("{}{}{}", "x".repeat(prefix), target, "y".repeat(suffix));
+                    let result = rule.match_rule(&input, "netflix");
+                    assert!(result.is_match(), "{input} should match");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn substring_non_ascii_input() {
+        let rule = LevenshteinSubstringRule {
+            maximum_distance: 1,
+        };
+
+        let result = rule.match_rule("zzzzzéclairnetflix", "netflix");
+        assert!(result.is_match());
+        let result = rule.match_rule("ééééééééé", "netflix");
         assert!(!result.is_match());
     }
 
